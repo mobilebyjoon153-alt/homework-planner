@@ -9,6 +9,6 @@
    * ตัวอย่างรูปแบบ: '123456789012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com'
    */
   global.HW_PLANNER_CONFIG = {
-    GOOGLE_CLIENT_ID: '',
+    GOOGLE_CLIENT_ID: '742924994621-qipv4ah917nvhq1guj0ba777lfiudpg0.apps.googleusercontent.com',
   };
 })(typeof window !== 'undefined' ? window : globalThis);

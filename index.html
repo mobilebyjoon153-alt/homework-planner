@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตารางการบ้าน — จัดลำดับงาน 7 วันอัจฉริยะ</title>
+  <meta name="description" content="เว็บแอปมินิมอลช่วยจัดลำดับการบ้านและวางแผนทำรายวันทั้ง 7 วัน คำนวณจากหน่วยกิต วันกำหนดส่ง งานเดี่ยว/งานกลุ่ม และขนาดงาน" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Crect x='7' y='8' width='18' height='17' rx='3' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cline x1='7' y1='13' x2='25' y2='13' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M12 19l2.5 2.5L20 16' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M9 15l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">ตารางการบ้าน</h1>
+          <p class="brand-date" id="today-date-label">—</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-info" title="วิธีคำนวณลำดับความสำคัญ" aria-label="วิธีคำนวณลำดับความสำคัญ">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-backup" title="สำรอง / นำเข้าข้อมูล" aria-label="สำรองหรือนำเข้าข้อมูล">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-theme" title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่างหรือมืด">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Demo Banner (hidden once user starts real data) -->
+    <div class="demo-banner hidden" id="demo-banner" role="region" aria-label="ข้อมูลตัวอย่าง">
+      <div class="demo-banner-text">
+        <span class="demo-dot"></span>
+        <span>กำลังแสดงข้อมูลตัวอย่างเพื่อให้เห็นภาพการจัดคิว 7 วัน</span>
+      </div>
+      <div class="demo-banner-actions">
+        <button type="button" class="btn-ghost-sm" id="btn-clear-demo-tasks">เก็บวิชาไว้ ล้างแค่การบ้าน</button>
+        <button type="button" class="btn-subtle-sm" id="btn-clear-demo-all">ล้างทั้งหมดเพื่อกรอกเอง</button>
+      </div>
+    </div>
+
+    <!-- Conversational Quick-Add Prompt Bar -->
+    <section class="prompt-card" aria-label="เพิ่มการบ้านใหม่">
+      <div class="prompt-copy">
+        <h2 class="prompt-title" id="prompt-heading">วันนี้มีการบ้านเพิ่มไหม?</h2>
+        <p class="prompt-sub">ใส่แค่วิชา ชื่องาน วันส่ง และขนาดงาน เดี๋ยวจัดลำดับลงทั้ง 7 วันให้อัตโนมัติ</p>
+      </div>
+      <button type="button" class="btn-primary" id="btn-open-add-task">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        <span>เพิ่มการบ้าน</span>
+        <kbd class="kbd-hint">N</kbd>
+      </button>
+    </section>
+
+    <!-- Minimalist Tab Navigation -->
+    <nav class="tab-bar" role="tablist" aria-label="มุมมองหลัก">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="schedule">
+        ตาราง 7 วัน
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="priority">
+        ลำดับความสำคัญ
+        <span class="tab-count" id="tab-count-tasks">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="subjects">
+        รายวิชา
+        <span class="tab-count" id="tab-count-subjects">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Dynamic Workspace -->
+    <main id="main-content" class="main-content"></main>
+
+    <!-- Minimal Footer -->
+    <footer class="app-footer">
+      <span>ข้อมูลทั้งหมดบันทึกไว้ในเบราว์เซอร์ของคุณอัตโนมัติ · วางแผนทำทุกวัน 7 วัน (จ.–อา.)</span>
+    </footer>
+  </div>
+
+  <!-- Modal: Add / Edit Homework -->
+  <div class="modal-backdrop hidden" id="modal-task" role="dialog" aria-modal="true" aria-labelledby="modal-task-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-task-title">เพิ่มการบ้านใหม่</h3>
+          <p class="modal-subtitle" id="modal-task-subtitle">กรอกรายละเอียดสั้น ๆ เพื่อคำนวณลำดับและลงตาราง</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-task" aria-label="ปิดหน้าต่าง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-task" class="modal-form" novalidate>
+        <input type="hidden" id="task-id" />
+
+        <!-- Subject + Inline Quick Add -->
+        <div class="form-group">
+          <div class="label-row">
+            <label for="task-subject" class="form-label">วิชาและหน่วยกิต</label>
+            <button type="button" class="link-btn" id="btn-toggle-inline-subject">+ เพิ่มวิชาใหม่</button>
+          </div>
+          <select id="task-subject" class="form-select" required></select>
+
+          <div class="inline-subject-box hidden" id="inline-subject-box">
+            <div class="inline-subject-grid">
+              <input type="text" id="inline-sub-name" class="form-input" placeholder="ชื่อวิชา เช่น คณิตศาสตร์เพิ่มเติม" maxlength="80" />
+              <div class="credit-input-wrap">
+                <input type="number" id="inline-sub-credits" class="form-input" value="3" min="0.5" max="12" step="0.5" aria-label="หน่วยกิต" />
+                <span class="credit-unit">นก.</span>
+              </div>
+              <button type="button" class="btn-secondary-sm" id="btn-save-inline-subject">เพิ่ม</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task Title -->
+        <div class="form-group">
+          <label for="task-title" class="form-label">ชื่องาน / การบ้าน</label>
+          <input type="text" id="task-title" class="form-input" placeholder="เช่น แบบฝึกหัดบทที่ 4, ทำสไลด์นำเสนอกลุ่ม..." maxlength="160" required />
+        </div>
+
+        <!-- Due Date + Quick Chips -->
+        <div class="form-group">
+          <label for="task-due" class="form-label">วันที่กำหนดส่ง</label>
+          <input type="date" id="task-due" class="form-input" required />
+          <div class="quick-date-chips" id="quick-date-chips">
+            <button type="button" class="chip-btn" data-add-days="0">วันนี้</button>
+            <button type="button" class="chip-btn" data-add-days="1">พรุ่งนี้</button>
+            <button type="button" class="chip-btn" data-add-days="2">อีก 2 วัน</button>
+            <button type="button" class="chip-btn" data-add-days="3">อีก 3 วัน</button>
+            <button type="button" class="chip-btn" data-add-days="5">อีก 5 วัน</button>
+            <button type="button" class="chip-btn" data-add-days="7">สัปดาห์หน้า</button>
+          </div>
+        </div>
+
+        <!-- Work Type & Project Size -->
+        <div class="form-two-col">
+          <div class="form-group">
+            <span class="form-label">ลักษณะงาน</span>
+            <div class="seg-group" role="radiogroup" aria-label="ลักษณะงาน">
+              <label class="seg-option">
+                <input type="radio" name="workType" value="individual" checked />
+                <span class="seg-face">
+                  <strong>งานเดี่ยว</strong>
+                  <small>ทำเองคนเดียว</small>
+                </span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="workType" value="group" />
+                <span class="seg-face">
+                  <strong>งานกลุ่ม</strong>
+                  <small>เผื่อเวลานัดทีม</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <span class="form-label">ขนาดงาน / โปรเจกต์</span>
+            <div class="seg-group seg-3" role="radiogroup" aria-label="ขนาดงาน">
+              <label class="seg-option">
+                <input type="radio" name="size" value="small" checked />
+                <span class="seg-face">
+                  <strong>เล็ก</strong>
+                  <small>1 วันจบ</small>
+                </span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="size" value="medium" />
+                <span class="seg-face">
+                  <strong>กลาง</strong>
+                  <small>แบ่ง 2 วัน</small>
+                </span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="size" value="large" />
+                <span class="seg-face">
+                  <strong>ใหญ่</strong>
+                  <small>แบ่ง 4 วัน</small>
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Note -->
+        <div class="form-group">
+          <label for="task-note" class="form-label">หมายเหตุ <span class="label-optional">(ไม่บังคับ)</span></label>
+          <input type="text" id="task-note" class="form-input" placeholder="เช่น ส่งใน Google Classroom, ทำคู่กับ..." maxlength="300" />
+        </div>
+
+        <!-- Progress Control (only shown when editing multi-session task) -->
+        <div class="form-group hidden" id="task-progress-group">
+          <span class="form-label">ความคืบหน้าปัจจุบัน</span>
+          <div class="progress-stepper" id="task-progress-stepper"></div>
+        </div>
+
+        <p class="form-error hidden" id="task-form-error" role="alert"></p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-danger-ghost hidden" id="btn-delete-task-modal">ลบงานนี้</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" id="btn-save-and-another">บันทึกแล้วเพิ่มอีก</button>
+            <button type="submit" class="btn-primary" id="btn-save-task">บันทึกและจัดตาราง</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Subject -->
+  <div class="modal-backdrop hidden" id="modal-subject" role="dialog" aria-modal="true" aria-labelledby="modal-subject-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-subject-title">แก้ไขรายวิชา</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-subject" aria-label="ปิดหน้าต่าง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <form id="form-edit-subject" class="modal-form" novalidate>
+        <input type="hidden" id="edit-sub-id" />
+        <div class="form-group">
+          <label for="edit-sub-name" class="form-label">ชื่อวิชา</label>
+          <input type="text" id="edit-sub-name" class="form-input" required maxlength="80" />
+        </div>
+        <div class="form-group">
+          <label for="edit-sub-credits" class="form-label">จำนวนหน่วยกิต</label>
+          <input type="number" id="edit-sub-credits" class="form-input" min="0.5" max="12" step="0.5" required />
+        </div>
+        <div class="form-group">
+          <span class="form-label">สีประจำวิชา</span>
+          <div class="color-swatches" id="edit-sub-colors"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="modal-subject">ยกเลิก</button>
+          <button type="submit" class="btn-primary">บันทึกวิชา</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Priority Formula Explanation -->
+  <div class="modal-backdrop hidden" id="modal-info" role="dialog" aria-modal="true" aria-labelledby="modal-info-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-info-title">ระบบจัดลำดับและวางตาราง 7 วันอย่างไร?</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-info" aria-label="ปิดหน้าต่าง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="info-body">
+        <p class="info-lead">ทุกชิ้นงานถูกคำนวณคะแนนความสำคัญ (เต็ม 100) จาก 4 ปัจจัยหลัก:</p>
+        <ul class="info-list">
+          <li>
+            <strong>1. เวลาส่งและระยะเวลาเผื่อ (50 คะแนน)</strong>
+            <span>งานใกล้ส่ง งานส่งวันนี้ หรือเลยกำหนดจะขึ้นบนสุดทันที พร้อมเช็คว่าเวลาที่เหลือพอกับขนาดงานหรือไม่</span>
+          </li>
+          <li>
+            <strong>2. หน่วยกิตของวิชา (24 คะแนน)</strong>
+            <span>วิชาหน่วยกิตสูงกว่ามีผลต่อเกรดมากกว่า จึงได้คิวทำก่อนเมื่อเวลาส่งใกล้เคียงกัน</span>
+          </li>
+          <li>
+            <strong>3. ขนาดโปรเจกต์ เล็ก / กลาง / ใหญ่ (16 คะแนน)</strong>
+            <span>งานเล็ก = 1 ช่วง (1 วันจบ), งานกลาง = แบ่ง 2 วัน, งานใหญ่ = แบ่งทยอยทำ 4 วันล่วงหน้า</span>
+          </li>
+          <li>
+            <strong>4. งานกลุ่ม vs งานเดี่ยว (10 คะแนน)</strong>
+            <span>งานกลุ่มจะถูกเร่งให้เริ่มเร็วขึ้นและจบก่อนวันส่งเผื่อเวลาประสานงานและรวมไฟล์กับเพื่อน</span>
+          </li>
+        </ul>
+        <div class="info-note">
+          <strong>หลักการลงตารางทั้ง 7 วัน (จันทร์–อาทิตย์):</strong> ระบบตั้งเป้าให้ทุกงานเสร็จอย่างช้า <em>คืนก่อนวันส่ง</em> และเกลี่ยน้ำหนักงานลงครบทุกวันไม่เว้นเสาร์–อาทิตย์ พร้อมเรียงลำดับ <strong>#1, #2, #3</strong> ในแต่ละวันให้ชัดเจน
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" data-close-modal="modal-info">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Export / Import Data -->
+  <div class="modal-backdrop hidden" id="modal-backup" role="dialog" aria-modal="true" aria-labelledby="modal-backup-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-backup-title">สำรองและย้ายข้อมูล</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-backup" aria-label="ปิดหน้าต่าง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="info-body">
+        <p class="info-lead">ดาวน์โหลดไฟล์สำรอง (.json) เพื่อเก็บไว้หรือย้ายไปเปิดบนมือถือ/คอมเครื่องอื่น</p>
+        <div class="backup-actions">
+          <button type="button" class="btn-primary full-width" id="btn-export-json">ดาวน์โหลดไฟล์สำรอง (.json)</button>
+          <label class="btn-secondary full-width file-btn">
+            <span>นำเข้าไฟล์สำรอง (.json)</span>
+            <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+          </label>
+          <button type="button" class="btn-ghost-sm full-width" id="btn-load-sample">โหลดข้อมูลตัวอย่างใหม่</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite">
+    <span id="toast-message"></span>
+    <button type="button" class="toast-action hidden" id="toast-action-btn"></button>
+  </div>
+
+  <script src="js/dates.js"></script>
+  <script src="js/scheduler.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

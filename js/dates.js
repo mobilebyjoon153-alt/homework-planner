@@ -134,6 +134,34 @@
     return getThaiDayFull(isoStr);
   }
 
+  /**
+   * Compute Thai Academic Year window overlapping 2 calendar years (e.g., 2026–2027 = ปีการศึกษา 2569).
+   * Thai schools start Term 1 around May of startYear and end Term 2 around March/April of endYear.
+   * Uses April 15 (startYear) .. April 30 (endYear) to tolerate early pre-term assignments while
+   * strictly excluding previous academic year's Term 2 (Jan–Mar of startYear) and prior years.
+   */
+  function getAcademicYearWindow(refISO, overrideStartYear) {
+    const d = parseISO(refISO || todayISO());
+    let startYear;
+    if (typeof overrideStartYear === 'number' && !isNaN(overrideStartYear)) {
+      startYear = overrideStartYear;
+    } else {
+      const month = d.getMonth() + 1; // 1..12
+      startYear = month >= 5 ? d.getFullYear() : d.getFullYear() - 1;
+    }
+    const endYear = startYear + 1;
+    const thaiBE = startYear + 543;
+    return {
+      startYear,
+      endYear,
+      thaiBE,
+      startISO: `${startYear}-04-15`,
+      endISO: `${endYear}-04-30`,
+      label: `ปีการศึกษา ${thaiBE} (${startYear}–${endYear})`,
+      shortLabel: `${startYear}–${endYear}`,
+    };
+  }
+
   const api = {
     toISO,
     parseISO,
@@ -148,6 +176,7 @@
     isWeekend,
     formatRelativeDue,
     formatRelativeDayLabel,
+    getAcademicYearWindow,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

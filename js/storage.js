@@ -112,6 +112,7 @@
       isDemo: true,
       subjects,
       tasks,
+      classroom: normalizeClassroomPrefs(),
     };
   }
 
@@ -136,17 +137,42 @@
     ],
   };
 
+  const DEFAULT_CLASSROOM_PREFS = {
+    grade: '4',
+    room: '3',
+    customRoom: '',
+    includeNoDueDate: true,
+    lastSyncedAt: '',
+    courseCredits: {},
+    courseNames: {},
+  };
+
+  function normalizeClassroomPrefs(raw) {
+    if (!raw || typeof raw !== 'object') return { ...DEFAULT_CLASSROOM_PREFS, courseCredits: {}, courseNames: {} };
+    return {
+      grade: typeof raw.grade === 'string' ? raw.grade : '4',
+      room: typeof raw.room === 'string' ? raw.room : '3',
+      customRoom: typeof raw.customRoom === 'string' ? raw.customRoom : '',
+      includeNoDueDate: raw.includeNoDueDate !== false,
+      lastSyncedAt: typeof raw.lastSyncedAt === 'string' ? raw.lastSyncedAt : '',
+      courseCredits: raw.courseCredits && typeof raw.courseCredits === 'object' ? { ...raw.courseCredits } : {},
+      courseNames: raw.courseNames && typeof raw.courseNames === 'object' ? { ...raw.courseNames } : {},
+    };
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) {
         const sample = createSampleState();
+        sample.classroom = normalizeClassroomPrefs();
         saveState(sample);
         return sample;
       }
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.subjects) || !Array.isArray(parsed.tasks)) {
         const sample = createSampleState();
+        sample.classroom = normalizeClassroomPrefs();
         saveState(sample);
         return sample;
       }
@@ -155,9 +181,12 @@
         isDemo: Boolean(parsed.isDemo),
         subjects: parsed.subjects,
         tasks: parsed.tasks,
+        classroom: normalizeClassroomPrefs(parsed.classroom),
       };
     } catch (_) {
-      return createSampleState();
+      const sample = createSampleState();
+      sample.classroom = normalizeClassroomPrefs();
+      return sample;
     }
   }
 
@@ -196,6 +225,7 @@
         color: typeof s.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.color)
           ? s.color
           : SUBJECT_COLORS[idx % SUBJECT_COLORS.length].hex,
+        ...(s.classroomCourseId ? { classroomCourseId: String(s.classroomCourseId) } : {}),
       }));
 
     const validSizes = new Set(['small', 'medium', 'large']);
@@ -217,6 +247,11 @@
         note: typeof t.note === 'string' ? t.note.trim().slice(0, 300) : '',
         createdAt: t.createdAt || new Date().toISOString(),
         completedAt: t.completedAt || undefined,
+        ...(t.source ? { source: String(t.source) } : {}),
+        ...(t.classroomCourseId ? { classroomCourseId: String(t.classroomCourseId) } : {}),
+        ...(t.classroomWorkId ? { classroomWorkId: String(t.classroomWorkId) } : {}),
+        ...(t.classroomLink ? { classroomLink: String(t.classroomLink) } : {}),
+        ...(t.classroomDueTime ? { classroomDueTime: String(t.classroomDueTime) } : {}),
       }));
 
     return {
@@ -224,6 +259,7 @@
       isDemo: false,
       subjects: cleanSubjects,
       tasks: cleanTasks,
+      classroom: normalizeClassroomPrefs(data.classroom),
     };
   }
 

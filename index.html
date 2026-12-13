@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -32,6 +33,17 @@
       </div>
 
       <div class="topbar-actions">
+        <button type="button" class="google-pill-btn" id="btn-google-header" title="เข้าสู่ระบบ Google เพื่อดึงงานจาก Classroom">
+          <span class="google-pill-icon" id="google-header-avatar">
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+          </span>
+          <span id="google-header-label">เชื่อม Classroom</span>
+        </button>
         <button type="button" class="icon-btn" id="btn-info" title="วิธีคำนวณลำดับความสำคัญ" aria-label="วิธีคำนวณลำดับความสำคัญ">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
@@ -81,16 +93,27 @@
     <section class="prompt-card" aria-label="เพิ่มการบ้านใหม่">
       <div class="prompt-copy">
         <h2 class="prompt-title" id="prompt-heading">วันนี้มีการบ้านเพิ่มไหม?</h2>
-        <p class="prompt-sub">ใส่แค่วิชา ชื่องาน วันส่ง และขนาดงาน เดี๋ยวจัดลำดับลงทั้ง 7 วันให้อัตโนมัติ</p>
+        <p class="prompt-sub">เพิ่มเอง หรือดึงงานค้างจาก Google Classroom เดี๋ยวจัดลำดับลงทั้ง 7 วันให้อัตโนมัติ</p>
       </div>
-      <button type="button" class="btn-primary" id="btn-open-add-task">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19"></line>
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-        <span>เพิ่มการบ้าน</span>
-        <kbd class="kbd-hint">N</kbd>
-      </button>
+      <div class="prompt-actions">
+        <button type="button" class="btn-secondary" id="btn-open-classroom">
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>ซิงก์ Classroom</span>
+        </button>
+        <button type="button" class="btn-primary" id="btn-open-add-task">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>เพิ่มการบ้าน</span>
+          <kbd class="kbd-hint">N</kbd>
+        </button>
+      </div>
     </section>
 
     <!-- Minimalist Tab Navigation -->
@@ -353,13 +376,34 @@
     </div>
   </div>
 
+  <!-- Modal: Google Classroom Connect & Sync -->
+  <div class="modal-backdrop hidden" id="modal-classroom" role="dialog" aria-modal="true" aria-labelledby="modal-classroom-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-classroom-title">เชื่อมต่อ Google Classroom</h3>
+          <p class="modal-subtitle" id="modal-classroom-subtitle">ดึงเฉพาะงานที่ยังไม่ได้ส่งของห้องคุณในปีการศึกษาปัจจุบัน</p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-modal="modal-classroom" aria-label="ปิดหน้าต่าง">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="classroom-modal-body"></div>
+    </div>
+  </div>
+
   <!-- Subtle Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite">
     <span id="toast-message"></span>
     <button type="button" class="toast-action hidden" id="toast-action-btn"></button>
   </div>
 
+  <script src="js/config.js"></script>
   <script src="js/dates.js"></script>
+  <script src="js/classroom.js"></script>
   <script src="js/scheduler.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/app.js"></script>

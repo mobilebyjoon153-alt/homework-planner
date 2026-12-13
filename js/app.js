@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { Dates, Scheduler, Storage } = window.HWPlanner;
+  const { Dates, Classroom, Scheduler, Storage } = window.HWPlanner;
 
   // Application State
   let state = Storage.loadState();
@@ -16,6 +16,15 @@
     newSubjectColor: Storage.SUBJECT_COLORS[0].hex,
     editSubjectColor: Storage.SUBJECT_COLORS[0].hex,
     justAddedCount: 0,
+    gc: {
+      stage: 'connect', // 'connect' | 'loading' | 'review'
+      loadingText: '',
+      error: '',
+      catalog: null,
+      draftCourses: new Map(), // courseId -> { checked, subjectName, credits }
+      showOtherCourses: false,
+      clearDemoOnImport: true,
+    },
   };
 
   let toastTimer = null;
@@ -97,6 +106,33 @@
   const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
   const ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 
+  const ICON_GOOGLE_G = `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>`;
+
+  function renderHeaderGoogleStatus() {
+    const btn = document.getElementById('btn-google-header');
+    const av = document.getElementById('google-header-avatar');
+    const lbl = document.getElementById('google-header-label');
+    if (!btn || !av || !lbl) return;
+
+    const session = Classroom.getSession();
+    const prefs = state.classroom || {};
+    const roomCode = Classroom.buildRoomCode(prefs.grade, prefs.room, prefs.customRoom);
+
+    if (session.connected) {
+      btn.classList.add('connected');
+      if (session.user && session.user.picture) {
+        av.innerHTML = `<img class="google-avatar-img" src="${escapeHtml(session.user.picture)}" alt="" referrerpolicy="no-referrer" />`;
+      } else {
+        av.innerHTML = `<span class="google-avatar-dot"></span>`;
+      }
+      lbl.textContent = roomCode ? `ห้อง ${roomCode} · ซิงก์` : 'ซิงก์ Classroom';
+    } else {
+      btn.classList.remove('connected');
+      av.innerHTML = ICON_GOOGLE_G;
+      lbl.textContent = 'เชื่อม Classroom';
+    }
+  }
+
   // =========================================================================
   // Rendering
   // =========================================================================
@@ -105,8 +141,9 @@
     const todayISO = Dates.todayISO();
     const plan = Scheduler.buildSchedule(state.tasks, state.subjects, todayISO, ui.horizonDays);
 
-    // Header date
+    // Header date & Google Classroom status
     document.getElementById('today-date-label').textContent = Dates.formatThaiHeaderDate(todayISO);
+    renderHeaderGoogleStatus();
 
     // Demo banner
     const demoBanner = document.getElementById('demo-banner');
@@ -160,6 +197,11 @@
         ? 'ทำเครื่องหมายว่างานนี้เสร็จแล้ว'
         : `เช็คเสร็จช่วงที่ ${startSession === endSession ? startSession : `${startSession}–${endSession}`}/${totalSessions}`;
 
+    const dueTimeSuffix = task.classroomDueTime ? ` ${task.classroomDueTime}` : '';
+    const classroomChip = task.classroomLink
+      ? `<a class="classroom-link-chip" href="${escapeHtml(task.classroomLink)}" target="_blank" rel="noopener noreferrer" data-stop-card="true" title="เปิดงานนี้ใน Google Classroom">Classroom ↗</a>`
+      : '';
+
     return `
       <div class="queue-item" data-task-id="${escapeHtml(task.id)}">
         <span class="order-num ${orderInDay === 1 ? 'rank-top' : ''}">${orderInDay}</span>
@@ -176,6 +218,7 @@
           <div class="item-title-row">
             <span class="item-title">${escapeHtml(task.title)}</span>
             ${sessionBadge}
+            ${classroomChip}
           </div>
           ${totalSessions > 1 || task.workType === 'group' ? `<p class="item-milestone">${escapeHtml(milestone)}</p>` : ''}
           <div class="item-meta">
@@ -188,7 +231,7 @@
             <span class="meta-sep">·</span>
             <span>โปรเจกต์${escapeHtml(task.sizeCfg.label)}</span>
             <span class="meta-sep">·</span>
-            <span class="due-tag tone-${dueInfo.tone}">ส่ง ${Dates.formatThaiShort(task.dueDate)} (${dueInfo.text})</span>
+            <span class="due-tag tone-${dueInfo.tone}">ส่ง ${Dates.formatThaiShort(task.dueDate)}${escapeHtml(dueTimeSuffix)} (${dueInfo.text})</span>
           </div>
         </div>
         <div class="item-right">
@@ -387,6 +430,11 @@
                   ? ` · ทำไปแล้ว ${task.priority.completedSessions}/${task.priority.totalSessions} ช่วง`
                   : '';
 
+              const dueTimeSuffix = task.classroomDueTime ? ` ${task.classroomDueTime}` : '';
+              const classroomChip = task.classroomLink
+                ? `<a class="classroom-link-chip" href="${escapeHtml(task.classroomLink)}" target="_blank" rel="noopener noreferrer" data-stop-card="true" title="เปิดงานนี้ใน Google Classroom">Classroom ↗</a>`
+                : '';
+
               return `
                 <article class="priority-card level-${task.priority.level}">
                   <div class="priority-row">
@@ -402,6 +450,7 @@
                     <div class="item-body" data-action="edit-task" data-task-id="${escapeHtml(task.id)}">
                       <div class="item-title-row">
                         <span class="item-title">${escapeHtml(task.title)}</span>
+                        ${classroomChip}
                       </div>
                       <p class="priority-reason">${escapeHtml(task.priority.reason)}${progressText}</p>
                       <div class="item-meta">
@@ -414,7 +463,7 @@
                         <span class="meta-sep">·</span>
                         <span>โปรเจกต์${escapeHtml(task.sizeCfg.label)}</span>
                         <span class="meta-sep">·</span>
-                        <span class="due-tag tone-${dueInfo.tone}">ส่ง ${Dates.formatThaiShort(task.dueDate)} (${dueInfo.text})</span>
+                        <span class="due-tag tone-${dueInfo.tone}">ส่ง ${Dates.formatThaiShort(task.dueDate)}${escapeHtml(dueTimeSuffix)} (${dueInfo.text})</span>
                       </div>
                       ${
                         schedText
@@ -963,6 +1012,7 @@
       exportedAt: new Date().toISOString(),
       subjects: state.subjects,
       tasks: state.tasks,
+      classroom: state.classroom,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1001,6 +1051,511 @@
   }
 
   // =========================================================================
+  // Google Classroom Connect & Sync Modal
+  // =========================================================================
+
+  function ensureClassroomPrefs() {
+    if (!state.classroom || typeof state.classroom !== 'object') {
+      state.classroom = {
+        grade: '4',
+        room: '3',
+        customRoom: '',
+        includeNoDueDate: true,
+        lastSyncedAt: '',
+        courseCredits: {},
+        courseNames: {},
+      };
+    }
+    return state.classroom;
+  }
+
+  function guessDefaultCredits(courseName) {
+    const n = String(courseName || '').toLowerCase();
+    if (/คณิต|math|ฟิสิกส์|phys|เคมี|chem|ชีว|bio|วิทย์|sci/.test(n)) return 2.0;
+    if (/อังกฤษ|english|eng/.test(n)) return 1.5;
+    return 1.0;
+  }
+
+  function openClassroomModal() {
+    ensureClassroomPrefs();
+    ui.gc.error = '';
+    ui.gc.stage = 'connect';
+    ui.gc.clearDemoOnImport = Boolean(state.isDemo);
+    renderClassroomModal();
+    openModal('modal-classroom');
+  }
+
+  function buildDraftCoursesFromCatalog(catalog) {
+    const prefs = ensureClassroomPrefs();
+    const map = new Map();
+
+    const initEntry = (course, checkedDefault) => {
+      const existingSub = state.subjects.find((s) => s.classroomCourseId === course.id);
+      const savedCredit = prefs.courseCredits[course.id];
+      const savedName = prefs.courseNames[course.id];
+      const credits =
+        typeof savedCredit === 'number'
+          ? savedCredit
+          : existingSub
+            ? existingSub.credits
+            : guessDefaultCredits(course.suggestedName);
+      const subjectName = savedName || (existingSub ? existingSub.name : course.suggestedName);
+      map.set(course.id, {
+        checked: checkedDefault,
+        subjectName,
+        credits,
+      });
+    };
+
+    catalog.matchedCourses.forEach((c) => initEntry(c, true));
+    catalog.otherCourses.forEach((c) => initEntry(c, false));
+    ui.gc.draftCourses = map;
+  }
+
+  async function runClassroomFetch(useSimulated) {
+    const prefs = ensureClassroomPrefs();
+    const roomCode = Classroom.buildRoomCode(prefs.grade, prefs.room, prefs.customRoom);
+    if (!roomCode) {
+      ui.gc.error = 'กรุณาระบุระดับชั้นและห้องเรียน (เช่น ม.4 ห้อง 3) ก่อนดึงข้อมูล';
+      renderClassroomModal();
+      return;
+    }
+
+    ui.gc.error = '';
+    ui.gc.stage = 'loading';
+    ui.gc.loadingText = useSimulated
+      ? `กำลังจำลองการดึงห้องเรียน "${roomCode}" จาก Google Classroom...`
+      : 'กำลังเชื่อมต่อกับบัญชี Google...';
+    renderClassroomModal();
+
+    try {
+      if (useSimulated) {
+        Classroom.startSimulatedSignIn(roomCode);
+        await new Promise((r) => setTimeout(r, 380));
+        const catalog = Classroom.fetchSimulatedClassroomData(roomCode, {
+          todayISO: Dates.todayISO(),
+          includeNoDueDate: prefs.includeNoDueDate,
+        });
+        ui.gc.catalog = catalog;
+        ui.gc.showOtherCourses = false;
+        buildDraftCoursesFromCatalog(catalog);
+        ui.gc.stage = 'review';
+        renderHeaderGoogleStatus();
+        renderClassroomModal();
+        return;
+      }
+
+      const session = Classroom.getSession();
+      if (!session.connected || session.isSimulated) {
+        await Classroom.requestGoogleSignIn();
+        renderHeaderGoogleStatus();
+      }
+
+      const catalog = await Classroom.fetchLiveClassroomData(roomCode, {
+        todayISO: Dates.todayISO(),
+        includeNoDueDate: prefs.includeNoDueDate,
+        onProgress: (msg) => {
+          ui.gc.loadingText = msg;
+          const lbl = document.getElementById('gc-loading-text');
+          if (lbl) lbl.textContent = msg;
+        },
+      });
+
+      ui.gc.catalog = catalog;
+      ui.gc.showOtherCourses = catalog.matchedCourses.length === 0 && catalog.otherCourses.length > 0;
+      buildDraftCoursesFromCatalog(catalog);
+      ui.gc.stage = 'review';
+      renderHeaderGoogleStatus();
+      renderClassroomModal();
+    } catch (err) {
+      ui.gc.stage = 'connect';
+      const msg = (err && err.message) || 'ไม่สามารถเชื่อมต่อได้';
+      if (msg === 'NO_CLIENT_ID') {
+        ui.gc.error = 'ยังไม่ได้ใส่ Google Client ID — กรุณาตั้งค่า Client ID ด้านล่างก่อน หรือกดปุ่ม "ทดลองจำลอง" เพื่อดูการทำงาน';
+      } else if (msg === 'GIS_NOT_LOADED') {
+        ui.gc.error = 'โหลดสคริปต์ Google Sign-In ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+      } else if (msg === 'TOKEN_EXPIRED') {
+        ui.gc.error = 'เซสชัน Google หมดอายุ กรุณากดเข้าสู่ระบบใหม่อีกครั้ง';
+      } else {
+        ui.gc.error = `เกิดข้อผิดพลาด: ${msg}`;
+      }
+      renderHeaderGoogleStatus();
+      renderClassroomModal();
+    }
+  }
+
+  function handleConfirmClassroomImport() {
+    const catalog = ui.gc.catalog;
+    if (!catalog) return;
+    const prefs = ensureClassroomPrefs();
+    const allCourses = [...catalog.matchedCourses, ...catalog.otherCourses];
+
+    const selectedConfigs = [];
+    allCourses.forEach((course) => {
+      const draft = ui.gc.draftCourses.get(course.id);
+      if (!draft || !draft.checked) return;
+      const cr = Math.max(0.5, Math.min(12, Number(draft.credits) || 1.0));
+      const nm = (draft.subjectName || course.suggestedName || course.rawName).trim();
+      prefs.courseCredits[course.id] = cr;
+      prefs.courseNames[course.id] = nm;
+      selectedConfigs.push({
+        course,
+        subjectName: nm,
+        credits: cr,
+      });
+    });
+
+    if (selectedConfigs.length === 0) {
+      showToast('กรุณาเลือกอย่างน้อย 1 ห้องเรียน');
+      return;
+    }
+
+    const snap = cloneState(state);
+    if (state.isDemo && ui.gc.clearDemoOnImport) {
+      state.subjects = [];
+      state.tasks = [];
+      state.isDemo = false;
+    }
+
+    const palette = Storage.SUBJECT_COLORS.map((c) => c.hex);
+    const result = Classroom.mergeClassroomIntoState(state, selectedConfigs, palette, Storage.uid);
+    prefs.lastSyncedAt = new Date().toISOString();
+
+    persist(true);
+    closeModal('modal-classroom');
+    ui.activeTab = 'schedule';
+    render();
+
+    const parts = [];
+    if (result.addedTasks > 0) parts.push(`เพิ่ม ${result.addedTasks} งานค้างใหม่`);
+    if (result.updatedTasks > 0 && result.addedTasks === 0) parts.push(`อัปเดต ${result.updatedTasks} งาน`);
+    if (result.autoCompletedTasks > 0) parts.push(`ติ๊กเสร็จอัตโนมัติ ${result.autoCompletedTasks} งานที่ส่งแล้ว`);
+    const summaryMsg =
+      parts.length > 0
+        ? `ซิงก์ Classroom สำเร็จ (${parts.join(' · ')})`
+        : 'ซิงก์ Classroom เรียบร้อย — ไม่มีงานค้างใหม่เพิ่มเติม';
+    showToast(summaryMsg, snap);
+  }
+
+  function renderClassroomCourseCard(course, todayISO) {
+    const draft = ui.gc.draftCourses.get(course.id) || {
+      checked: false,
+      subjectName: course.suggestedName,
+      credits: 1.5,
+    };
+
+    const previewItems = course.pendingItems
+      .slice(0, 4)
+      .map((it) => {
+        const dueTxt = it.hasExplicitDueDate
+          ? Dates.formatThaiShort(it.dueDate)
+          : 'ไม่ระบุวันส่ง';
+        const wtTxt = it.workType === 'group' ? 'กลุ่ม' : 'เดี่ยว';
+        const szTxt = Scheduler.getSizeConfig(it.size).label;
+        return `
+          <li>
+            <span class="gc-work-title">${escapeHtml(it.title)}</span>
+            <span class="gc-work-meta">${escapeHtml(dueTxt)} · ${wtTxt} · ${szTxt}</span>
+          </li>
+        `;
+      })
+      .join('');
+
+    const moreCount = course.pendingItems.length > 4 ? course.pendingItems.length - 4 : 0;
+
+    return `
+      <div class="gc-course-card ${draft.checked ? '' : 'unchecked'}" data-gc-course="${escapeHtml(course.id)}">
+        <div class="gc-course-top">
+          <input
+            type="checkbox"
+            class="gc-course-check"
+            data-gc-toggle-course="${escapeHtml(course.id)}"
+            ${draft.checked ? 'checked' : ''}
+            aria-label="เลือกห้องเรียน ${escapeHtml(course.rawName)}"
+          />
+          <div>
+            <input
+              type="text"
+              class="gc-course-name-input"
+              data-gc-name-course="${escapeHtml(course.id)}"
+              value="${escapeHtml(draft.subjectName)}"
+              aria-label="ชื่อวิชา"
+            />
+            <div class="gc-course-raw">Classroom: ${escapeHtml(course.rawName)} · <strong>${course.pendingItems.length} งานยังไม่ส่ง</strong></div>
+          </div>
+          <div class="credit-input-wrap">
+            <input
+              type="number"
+              class="form-input"
+              style="padding:7px 30px 7px 9px; font-size:0.86rem;"
+              data-gc-credit-course="${escapeHtml(course.id)}"
+              value="${escapeHtml(draft.credits)}"
+              min="0.5"
+              max="12"
+              step="0.5"
+              aria-label="หน่วยกิต"
+            />
+            <span class="credit-unit">นก.</span>
+          </div>
+        </div>
+        ${
+          course.pendingItems.length > 0
+            ? `<ul class="gc-work-preview">
+                ${previewItems}
+                ${moreCount > 0 ? `<li style="color:var(--text-muted);">+ อีก ${moreCount} งาน</li>` : ''}
+              </ul>`
+            : `<div class="gc-course-raw" style="padding-left:28px;">ไม่มีงานค้างที่ยังไม่ส่งในปีการศึกษานี้</div>`
+        }
+      </div>
+    `;
+  }
+
+  function renderClassroomModal() {
+    const body = document.getElementById('classroom-modal-body');
+    if (!body) return;
+
+    const todayISO = Dates.todayISO();
+    const acad = Dates.getAcademicYearWindow(todayISO);
+    const prefs = ensureClassroomPrefs();
+    const session = Classroom.getSession();
+    const roomCode = Classroom.buildRoomCode(prefs.grade, prefs.room, prefs.customRoom);
+    const clientId = Classroom.getConfiguredClientId();
+    const baked = Classroom.hasBakedClientId();
+
+    if (ui.gc.stage === 'loading') {
+      body.innerHTML = `
+        <div class="gc-loading">
+          <div class="gc-spinner"></div>
+          <div id="gc-loading-text">${escapeHtml(ui.gc.loadingText || 'กำลังดึงข้อมูล...')}</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (ui.gc.stage === 'review' && ui.gc.catalog) {
+      const cat = ui.gc.catalog;
+      const allCourses = [...cat.matchedCourses, ...cat.otherCourses];
+      let totalSelectedTasks = 0;
+      let totalSelectedCourses = 0;
+      let totalSkippedSubmitted = 0;
+      let totalSkippedOldYear = 0;
+
+      allCourses.forEach((c) => {
+        totalSkippedSubmitted += c.skippedSubmittedCount || 0;
+        totalSkippedOldYear += c.skippedOldYearCount || 0;
+        const d = ui.gc.draftCourses.get(c.id);
+        if (d && d.checked) {
+          totalSelectedCourses += 1;
+          totalSelectedTasks += c.pendingItems.length;
+        }
+      });
+
+      const matchedHtml =
+        cat.matchedCourses.length > 0
+          ? cat.matchedCourses.map((c) => renderClassroomCourseCard(c, todayISO)).join('')
+          : `<div class="gc-summary-strip">ไม่พบห้องเรียนที่ชื่อมีคำว่า <strong>"${escapeHtml(cat.roomCode)}"</strong> — ลองดูใน "ห้องเรียนอื่นที่พบ" ด้านล่าง หรือกลับไปเปลี่ยนเลขห้อง</div>`;
+
+      const otherHtml =
+        cat.otherCourses.length > 0
+          ? `
+          <details class="gc-setup-details" ${ui.gc.showOtherCourses ? 'open' : ''}>
+            <summary>
+              <span>ห้องเรียนอื่นที่พบแต่ไม่ได้ระบุ "${escapeHtml(cat.roomCode)}" (${cat.otherCourses.length} ห้อง)</span>
+              <span>▾</span>
+            </summary>
+            <div class="gc-setup-content">
+              ${cat.otherCourses.map((c) => renderClassroomCourseCard(c, todayISO)).join('')}
+            </div>
+          </details>
+        `
+          : '';
+
+      body.innerHTML = `
+        <div class="gc-stack">
+          <div class="gc-summary-strip">
+            <div>พบ <strong>${cat.matchedCourses.length} ห้องเรียน</strong> ตรงกับ <strong>"${escapeHtml(cat.roomCode)}"</strong> · ช่วง <strong>${escapeHtml(cat.academicWindow.label)}</strong></div>
+            <div>เลือกไว้ ${totalSelectedCourses} วิชา (${totalSelectedTasks} งานที่ยังไม่ส่ง) · กรองงานที่ส่งแล้ว ${totalSkippedSubmitted} ชิ้น และงานปีเก่า ${totalSkippedOldYear} ชิ้นออกอัตโนมัติ</div>
+          </div>
+
+          <div class="gc-course-list">
+            ${matchedHtml}
+            ${otherHtml}
+          </div>
+
+          ${
+            state.isDemo
+              ? `
+              <label class="gc-check-row">
+                <input type="checkbox" id="gc-clear-demo-check" ${ui.gc.clearDemoOnImport ? 'checked' : ''} />
+                <span>ล้างข้อมูลตัวอย่างเดิมออก และใช้เฉพาะรายวิชาและงานจาก Classroom</span>
+              </label>
+            `
+              : ''
+          }
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" data-gc-action="back-connect">เปลี่ยนห้อง</button>
+            <button type="button" class="btn-primary" id="btn-gc-import" data-gc-action="confirm-import">
+              นำเข้า ${totalSelectedTasks} งานลงตาราง 7 วัน
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Stage 1: Connect + Grade/Room Picker
+    const grades = [
+      { val: '1', label: 'ม.1' },
+      { val: '2', label: 'ม.2' },
+      { val: '3', label: 'ม.3' },
+      { val: '4', label: 'ม.4' },
+      { val: '5', label: 'ม.5' },
+      { val: '6', label: 'ม.6' },
+      { val: 'custom', label: 'กำหนดเอง' },
+    ];
+
+    const originStr =
+      window.location && window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : 'https://mobilebyjoon153-alt.github.io';
+
+    const accountHtml = session.connected
+      ? `
+        <div class="gc-account-bar">
+          <div class="gc-account-left">
+            <div class="gc-avatar">
+              ${
+                session.user && session.user.picture
+                  ? `<img src="${escapeHtml(session.user.picture)}" alt="" referrerpolicy="no-referrer" />`
+                  : escapeHtml(((session.user && session.user.name) || 'G').charAt(0).toUpperCase())
+              }
+            </div>
+            <div>
+              <div class="gc-account-name">${escapeHtml((session.user && session.user.name) || 'บัญชี Google')}</div>
+              <div class="gc-account-email">${escapeHtml((session.user && session.user.email) || '')}${session.isSimulated ? ' · โหมดจำลอง' : ''}</div>
+            </div>
+          </div>
+          <button type="button" class="btn-ghost-sm" data-gc-action="sign-out">ออกจากระบบ</button>
+        </div>
+      `
+      : '';
+
+    const setupBoxHtml = !baked
+      ? `
+        <details class="gc-setup-details" ${!clientId ? 'open' : ''}>
+          <summary>
+            <span>${clientId ? 'ตั้งค่า Google Client ID (บันทึกไว้แล้ว)' : 'ตั้งค่า Google Client ID (ทำครั้งเดียวเพื่อให้เพื่อนทุกคนล็อกอินได้)'}</span>
+            <span>▾</span>
+          </summary>
+          <div class="gc-setup-content">
+            <ol class="gc-setup-steps">
+              <li>เข้า <strong>Google Cloud Console</strong> → สร้างโปรเจกต์ใหม่ → เปิดใช้งาน <code>Google Classroom API</code></li>
+              <li>ตั้งค่า <strong>OAuth consent screen</strong> (เลือก External และเพิ่ม Scope ของ Classroom แบบ Read-only)</li>
+              <li>สร้าง <strong>OAuth 2.0 Client ID</strong> แบบ <em>Web application</em> แล้วใส่ Authorized JavaScript origins เป็น <code>${escapeHtml(originStr)}</code></li>
+              <li>คัดลอก Client ID มาวางด้านล่าง หรือใส่ในไฟล์ <code>js/config.js</code> บน GitHub เพื่อให้เพื่อนทุกคนกดล็อกอินได้ทันที</li>
+            </ol>
+            <div class="gc-client-row">
+              <input
+                type="text"
+                id="gc-client-id-input"
+                class="form-input"
+                style="font-size:0.82rem; padding:8px 10px;"
+                placeholder="xxxxxx.apps.googleusercontent.com"
+                value="${escapeHtml(clientId)}"
+              />
+              <button type="button" class="btn-secondary-sm" data-gc-action="save-client-id">บันทึก</button>
+            </div>
+            ${
+              clientId
+                ? `<button type="button" class="btn-subtle-sm" data-gc-action="copy-share-link">คัดลอกลิงก์แชร์ให้เพื่อน (พ่วง Client ID อัตโนมัติ)</button>`
+                : ''
+            }
+          </div>
+        </details>
+      `
+      : '';
+
+    body.innerHTML = `
+      <div class="gc-stack">
+        <div class="gc-year-pill">
+          <span>ช่วงงานที่ดึง: <strong>${escapeHtml(acad.label)}</strong></span>
+          <span>เฉพาะงานที่ยังไม่ส่ง</span>
+        </div>
+
+        ${accountHtml}
+
+        <div class="gc-room-box">
+          <div class="form-group">
+            <span class="form-label">1. ระบุระดับชั้นและห้องของคุณ (ใช้จับคู่ชื่อห้องเรียนใน Classroom)</span>
+            <div class="gc-grade-pills">
+              ${grades
+                .map(
+                  (g) =>
+                    `<button type="button" class="filter-pill ${prefs.grade === g.val ? 'active' : ''}" data-gc-grade="${g.val}">${g.label}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          ${
+            prefs.grade === 'custom'
+              ? `
+              <div class="form-group">
+                <label for="gc-custom-room" class="form-label">คำค้นชื่อห้องเรียน (เช่น ป.6/2, 4/3, CS101)</label>
+                <input type="text" id="gc-custom-room" class="form-input" value="${escapeHtml(prefs.customRoom)}" placeholder="เช่น 4/3 หรือ ป.6/2" maxlength="40" />
+              </div>
+            `
+              : `
+              <div class="gc-room-row">
+                <div class="form-group">
+                  <label for="gc-room-num" class="form-label">ห้องที่</label>
+                  <input type="text" id="gc-room-num" class="form-input" inputmode="numeric" value="${escapeHtml(prefs.room)}" placeholder="เช่น 3" maxlength="6" />
+                </div>
+                <div class="gc-room-preview" id="gc-room-preview">
+                  ${
+                    roomCode
+                      ? `จะกรองเฉพาะห้องเรียนที่มี <strong>"${escapeHtml(roomCode)}"</strong> (เช่น ม.${escapeHtml(roomCode)} คณิตศาสตร์)`
+                      : 'กรุณาใส่เลขห้อง เช่น 3 เพื่อกรองห้อง 4/3'
+                  }
+                </div>
+              </div>
+            `
+          }
+
+          <label class="gc-check-row">
+            <input type="checkbox" id="gc-include-nodue" ${prefs.includeNoDueDate ? 'checked' : ''} />
+            <span>รวมงานที่ครูไม่ได้ตั้งวันส่ง (ตั้งวันส่งชั่วคราว +7 วันเพื่อให้แก้ทีหลังได้)</span>
+          </label>
+        </div>
+
+        ${ui.gc.error ? `<p class="form-error" role="alert">${escapeHtml(ui.gc.error)}</p>` : ''}
+
+        ${
+          session.connected
+            ? `
+            <button type="button" class="gc-google-btn" data-gc-action="${session.isSimulated ? 'fetch-demo' : 'fetch-live'}">
+              <span>${session.isSimulated ? 'ดึงงานค้างจำลองของห้อง ' + escapeHtml(roomCode || '4/3') : 'ดึงงานค้างจาก Google Classroom ตอนนี้'}</span>
+            </button>
+          `
+            : `
+            <button type="button" class="gc-google-btn" data-gc-action="google-signin">
+              <span class="gc-google-badge">${ICON_GOOGLE_G}</span>
+              <span>เข้าสู่ระบบด้วย Google เพื่อดึงงาน</span>
+            </button>
+            <div class="gc-divider">หรือทดสอบก่อนตั้งค่า</div>
+            <button type="button" class="btn-secondary full-width" data-gc-action="fetch-demo">
+              ลองทดสอบดึงข้อมูลจำลอง (Demo ห้อง ${escapeHtml(roomCode || '4/3')})
+            </button>
+          `
+        }
+
+        ${setupBoxHtml}
+      </div>
+    `;
+  }
+
+  // =========================================================================
   // Event Binding
   // =========================================================================
 
@@ -1011,9 +1566,129 @@
       applyTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    // Info & Backup modals
+    // Info, Backup & Classroom modals
     document.getElementById('btn-info').addEventListener('click', () => openModal('modal-info'));
     document.getElementById('btn-backup').addEventListener('click', () => openModal('modal-backup'));
+    document.getElementById('btn-google-header').addEventListener('click', openClassroomModal);
+    document.getElementById('btn-open-classroom').addEventListener('click', openClassroomModal);
+
+    // Classroom modal delegated events
+    const gcBody = document.getElementById('classroom-modal-body');
+    gcBody.addEventListener('click', (e) => {
+      const gradeBtn = e.target.closest('[data-gc-grade]');
+      if (gradeBtn) {
+        const prefs = ensureClassroomPrefs();
+        prefs.grade = gradeBtn.dataset.gcGrade;
+        Storage.saveState(state);
+        renderClassroomModal();
+        return;
+      }
+
+      const actEl = e.target.closest('[data-gc-action]');
+      if (!actEl) return;
+      const act = actEl.dataset.gcAction;
+
+      if (act === 'google-signin' || act === 'fetch-live') {
+        runClassroomFetch(false);
+      } else if (act === 'fetch-demo') {
+        runClassroomFetch(true);
+      } else if (act === 'sign-out') {
+        Classroom.signOut();
+        ui.gc.catalog = null;
+        ui.gc.stage = 'connect';
+        renderHeaderGoogleStatus();
+        renderClassroomModal();
+        showToast('ออกจากระบบ Google แล้ว');
+      } else if (act === 'back-connect') {
+        ui.gc.stage = 'connect';
+        renderClassroomModal();
+      } else if (act === 'confirm-import') {
+        handleConfirmClassroomImport();
+      } else if (act === 'save-client-id') {
+        const inp = document.getElementById('gc-client-id-input');
+        const val = (inp && inp.value.trim()) || '';
+        Classroom.saveCustomClientId(val);
+        ui.gc.error = '';
+        renderClassroomModal();
+        showToast(val ? 'บันทึก Google Client ID แล้ว กดเข้าสู่ระบบได้เลย' : 'ล้าง Client ID แล้ว');
+      } else if (act === 'copy-share-link') {
+        const cid = Classroom.getConfiguredClientId();
+        if (!cid) return;
+        const base = window.location.href.split('?')[0];
+        const shareUrl = `${base}?gclient=${encodeURIComponent(cid)}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(shareUrl).then(() => {
+            showToast('คัดลอกลิงก์แชร์ให้เพื่อนเรียบร้อยแล้ว');
+          });
+        } else {
+          window.prompt('คัดลอกลิงก์นี้ส่งให้เพื่อน:', shareUrl);
+        }
+      }
+    });
+
+    gcBody.addEventListener('input', (e) => {
+      const prefs = ensureClassroomPrefs();
+      if (e.target.id === 'gc-room-num') {
+        prefs.room = e.target.value;
+        Storage.saveState(state);
+        const rc = Classroom.buildRoomCode(prefs.grade, prefs.room, prefs.customRoom);
+        const prev = document.getElementById('gc-room-preview');
+        if (prev) {
+          prev.innerHTML = rc
+            ? `จะกรองเฉพาะห้องเรียนที่มี <strong>"${escapeHtml(rc)}"</strong> (เช่น ม.${escapeHtml(rc)} คณิตศาสตร์)`
+            : 'กรุณาใส่เลขห้อง เช่น 3 เพื่อกรองห้อง 4/3';
+        }
+        return;
+      }
+      if (e.target.id === 'gc-custom-room') {
+        prefs.customRoom = e.target.value;
+        Storage.saveState(state);
+        return;
+      }
+      if (e.target.dataset.gcNameCourse) {
+        const d = ui.gc.draftCourses.get(e.target.dataset.gcNameCourse);
+        if (d) d.subjectName = e.target.value;
+        return;
+      }
+      if (e.target.dataset.gcCreditCourse) {
+        const d = ui.gc.draftCourses.get(e.target.dataset.gcCreditCourse);
+        if (d) d.credits = Number(e.target.value) || 1.0;
+        return;
+      }
+    });
+
+    gcBody.addEventListener('change', (e) => {
+      const prefs = ensureClassroomPrefs();
+      if (e.target.id === 'gc-include-nodue') {
+        prefs.includeNoDueDate = e.target.checked;
+        Storage.saveState(state);
+        return;
+      }
+      if (e.target.id === 'gc-clear-demo-check') {
+        ui.gc.clearDemoOnImport = e.target.checked;
+        return;
+      }
+      if (e.target.dataset.gcToggleCourse) {
+        const cid = e.target.dataset.gcToggleCourse;
+        const d = ui.gc.draftCourses.get(cid);
+        if (d) {
+          d.checked = e.target.checked;
+          const card = e.target.closest('.gc-course-card');
+          if (card) card.classList.toggle('unchecked', !d.checked);
+          // Update button count cleanly
+          const btn = document.getElementById('btn-gc-import');
+          if (btn && ui.gc.catalog) {
+            const allC = [...ui.gc.catalog.matchedCourses, ...ui.gc.catalog.otherCourses];
+            let count = 0;
+            allC.forEach((c) => {
+              const entry = ui.gc.draftCourses.get(c.id);
+              if (entry && entry.checked) count += c.pendingItems.length;
+            });
+            btn.textContent = `นำเข้า ${count} งานลงตาราง 7 วัน`;
+          }
+        }
+      }
+    });
 
     // Open Add Task modal
     document.getElementById('btn-open-add-task').addEventListener('click', () => openAddTaskModal());
@@ -1170,6 +1845,9 @@
     // Delegated clicks inside Main Workspace
     const main = document.getElementById('main-content');
     main.addEventListener('click', (e) => {
+      // Allow external Classroom links without opening edit modal
+      if (e.target.closest('[data-stop-card]')) return;
+
       // Week strip smooth jump
       const scrollDayBtn = e.target.closest('[data-scroll-day]');
       if (scrollDayBtn) {
